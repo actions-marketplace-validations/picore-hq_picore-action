@@ -1,9 +1,50 @@
 name: picore/scan
-description: Scan step of the picore action.
+description: Scan the repository (code security, dependencies, secrets, IaC, code quality, SBOM) and write the results for picore/upload. Never fails the build on findings.
+
+inputs:
+  scan-types:
+    description: "all (every scan type of the picore image), or comma-separated scan types: code-security, dependency, secret, iac, code-quality, sbom (SBOM & licenses)"
+    default: all
+  path:
+    description: Path to scan, relative to the workspace
+    default: .
+  skip-dirs:
+    description: Comma-separated directories to skip (node_modules is always skipped)
+    default: ""
+  sarif:
+    description: Also produce SARIF files for GitHub Code Scanning (one per tool, in <output-dir>/sarif)
+    default: "false"
+  output-dir:
+    description: Directory where results are written, relative to the workspace
+    default: picore-results
+
+outputs:
+  report-path:
+    description: Path to the picore scan report (report.json)
+  sarif-path:
+    description: Directory holding the SARIF files (when sarif is true); pass it to github/codeql-action/upload-sarif
+  sbom-path:
+    description: Path to the CycloneDX SBOM (scan type sbom, SBOM & licenses)
+  critical:
+    description: Number of critical findings
+  high:
+    description: Number of high findings
+  medium:
+    description: Number of medium findings
+  low:
+    description: Number of low findings
+  total:
+    description: Total number of findings
 
 runs:
-  using: composite
-  steps:
-    - name: Scan
-      shell: bash
-      run: echo "picore scan: running..."
+  using: docker
+  # Keep in sync with ../action.yml.
+  image: docker://ghcr.io/picore-security/picore-cli:0.1.2@sha256:84c4df5818e08322f4624e271f6d165e3d2ac3e7df10675f2c31536db57be82a
+  args: [scan]
+  env:
+    PICORE_SCAN_TYPES: ${{ inputs.scan-types }}
+    PICORE_SCAN_PATH: ${{ inputs.path }}
+    PICORE_SKIP_DIRS: ${{ inputs.skip-dirs }}
+    PICORE_SARIF: ${{ inputs.sarif }}
+    PICORE_OUTPUT_DIR: ${{ inputs.output-dir }}
+    PICORE_UPLOAD: "false"

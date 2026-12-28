@@ -1,9 +1,41 @@
 name: picore/upload
-description: Upload step of the picore action.
+description: Upload the results written by picore/scan to picore and apply the organization's build policy. Requires a git checkout of the repository.
+
+inputs:
+  client-id:
+    description: picore service account client ID
+    required: true
+  client-secret:
+    description: picore service account client secret
+    required: true
+  api-url:
+    description: picore API base URL
+    default: https://www.picore.dev/api/v1
+  output-dir:
+    description: Directory containing report.json from picore/scan, relative to the workspace
+    default: picore-results
+  fail-on-upload-error:
+    description: Fail the job if the upload fails or the build policy cannot be evaluated
+    default: "true"
+
+outputs:
+  scan-id:
+    description: ID of the scan created in picore
+  verdict:
+    description: "Build policy verdict returned by picore, security, quality and licenses together: pass, fail or error"
+  sbom-id:
+    description: ID of the SBOM recorded in picore (when the scan produced one and picore recorded it)
+  license-verdict:
+    description: "License build policy verdict on the uploaded SBOM: pass, fail or error (when the license build policy is enabled)"
 
 runs:
-  using: composite
-  steps:
-    - name: Upload
-      shell: bash
-      run: echo "picore upload: running..."
+  using: docker
+  # Keep in sync with ../action.yml.
+  image: docker://ghcr.io/picore-security/picore-cli:0.1.2@sha256:84c4df5818e08322f4624e271f6d165e3d2ac3e7df10675f2c31536db57be82a
+  args: [upload, scan]
+  env:
+    PICORE_FROM_DIR: ${{ inputs.output-dir }}
+    PICORE_CLIENT_ID: ${{ inputs.client-id }}
+    PICORE_CLIENT_SECRET: ${{ inputs.client-secret }}
+    PICORE_API_URL: ${{ inputs.api-url }}
+    PICORE_FAIL_ON_UPLOAD_ERROR: ${{ inputs.fail-on-upload-error }}
